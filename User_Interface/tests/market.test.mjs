@@ -73,3 +73,35 @@ test("TSLA quote returns market price and adjusted history", async () => {
   assert.equal(data.previous_close, 199);
   assert.equal(data.history["1970-01-02"], 196);
 });
+
+test("market preflight only allows configured dashboard origins", async () => {
+  const production = "https://portfolio-metrics-analyzer.vercel.app";
+  const configured = origin + ", " + production + "/";
+  const preflight = (site, allowed) =>
+    handleMarket(new Request("https://example.org/functions/v1/market-data", {
+      method: "OPTIONS",
+      headers: {
+        origin: site,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "apikey,content-type,authorization,x-client-info",
+      },
+    }), allowed);
+
+  // Reproduce the production request against a localhost-only setting.
+  assert.equal((await preflight(production, origin)).status, 403);
+  for (const site of [production, origin]) {
+    const res = await preflight(site, configured);
+    assert.equal(res.status, 204);
+    assert.equal(res.headers.get("Access-Control-Allow-Origin"), site);
+    assert.equal(res.headers.get("Vary"), "Origin");
+    assert.match(res.headers.get("Access-Control-Allow-Methods"), /POST/);
+    for (const header of ["apikey", "content-type", "authorization", "x-client-info"])
+      assert.ok(res.headers.get("Access-Control-Allow-Headers").split(", ").includes(header));
+  }
+  for (const allowed of [undefined, "*", origin, configured, production + "/path"]) {
+    const site = allowed === configured ? production + ".example.org" : production;
+    const res = await preflight(site, allowed);
+    assert.equal(res.status, 403);
+    assert.equal(res.headers.has("Access-Control-Allow-Origin"), false);
+  }
+});

@@ -7,11 +7,25 @@ let reset = 0,
   remaining = 0;
 export async function handleMarket(
   req: Request,
-  origin: string | undefined,
+  configuredOrigins: string | undefined,
   request = fetch,
 ) {
+  const origin = req.headers.get("origin");
+  const allowed = configuredOrigins?.split(",").some((entry) => {
+    try {
+      const url = new URL(entry.trim());
+      return (
+        (url.protocol === "https:" || url.protocol === "http:") &&
+        url.href === url.origin + "/" &&
+        url.origin === origin
+      );
+    } catch {
+      return false;
+    }
+  });
   const headers = {
-    "Access-Control-Allow-Origin": origin ?? "",
+    Vary: "Origin",
+    ...(allowed && origin ? { "Access-Control-Allow-Origin": origin } : {}),
     "Access-Control-Allow-Headers":
       "authorization, apikey, x-client-info, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -19,7 +33,7 @@ export async function handleMarket(
   };
   const send = (body: unknown, status = 200) =>
     Response.json(body, { status, headers });
-  if (!origin || req.headers.get("origin") !== origin)
+  if (!allowed)
     return send({ error: "Origin denied" }, 403);
   if (req.method === "OPTIONS")
     return new Response(null, { status: 204, headers });

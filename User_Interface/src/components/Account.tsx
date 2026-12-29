@@ -24,7 +24,9 @@ export default function Account() {
         try {
           const { error } = await db!.auth.signInWithOtp({
             email: email.trim(),
-            options: { emailRedirectTo: location.origin + location.pathname },
+            options: {
+              emailRedirectTo: new URL(import.meta.env.BASE_URL, location.origin).href,
+            },
           });
           if (error) throw error;
           setSent(true);

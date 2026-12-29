@@ -23,11 +23,28 @@ Alternatively set CHROMIUM_PATH to an installed Chromium executable. Use Deno 2 
 ## Staging and cutover
 
 1. Back up the database. Start with a separate Supabase staging project. Review `supabase/migrations` and apply the holdings migration. It leaves any legacy users and stocks untouched. Run `supabase/tests.sql` as an administrator in an isolated test database with Supabase Auth. Its test records roll back. Verify both allowed and denied operations with two real accounts before launch.
-2. Enable email sign-in, configure SMTP and restrict Supabase Site URL and redirect URLs to the intended frontend paths. Set the function secret DASHBOARD_ORIGIN to the exact browser origin including scheme and port, without a path or trailing slash. Use separate projects for local and production origins. Deploy `supabase functions deploy market-data` against the intended project using the supplied config.
+2. Enable email sign-in, configure SMTP and restrict Supabase Site URL and redirect URLs to the intended frontend paths. Set the function secret DASHBOARD_ORIGIN to the exact browser origin including scheme and port. Prefer separate local and production projects. The updated function also accepts comma-separated trusted origins. Deploy `supabase functions deploy market-data` against the intended project using the supplied config.
 3. Configure the static host with root `User_Interface`, build command `npm run build`, output `dist` and the two public Supabase variables. Register the same URL in Auth. Rebuild after changing frontend configuration. No VITE_API_BASE_URL is used.
 4. Verify the live provider from the deployed function. Check AAPL, a supported CAD listing, CAD=X, a missing ticker, an exchange holiday, and a split against independent price data. Confirm adjusted history, prior close, timestamps, FX direction, guest reload, account sign-out, concurrent adds, deletion and isolation. Test quota and failure handling before opening access.
 5. Freeze legacy writes for the final copy. The old username is not proof of ownership. Verify each legacy owner independently and map their numeric ID to an authenticated UUID. Run the reviewed import below once per mapping, reconcile counts and shares, and keep unresolved accounts private. Disable the old API and revoke public access to legacy tables after validating dependencies. Rotate any database credential previously committed to Git and review access logs. Removing files from this branch leaves earlier commits intact.
 6. Keep backups and a staging export of the prior deployment. For rollback, pause writes, export new holdings and reconcile changes before restoring an earlier release. Do not expose username-only access to private data.
+
+### Troubleshoot the Vercel deployment
+
+Check that Vercel's VITE_SUPABASE_URL and publishable key belong to the project being edited. Redeploy the frontend after changing build variables.
+
+- In Supabase Edge Functions secrets set `DASHBOARD_ORIGIN=https://portfolio-metrics-analyzer.vercel.app` (no trailing slash). This single value also works with the original handler. Deploy the updated function before using multiple origins. A localhost-only value blocks every production quote before the ticker is read.
+- Under Authentication → URL Configuration add `https://portfolio-metrics-analyzer.vercel.app/` to Redirect URLs. For a dedicated project set Site URL to that URL too. For a shared project preserve the other site's default and allow the dashboard explicitly. Include the deployed base path if using VITE_BASE_PATH.
+- Check both Magic Link and Confirm signup templates. The standard confirmation link uses `{{ .ConfirmationURL }}`. A hard-coded site link or `{{ .SiteURL }}` alone bypasses the requested destination. Request a fresh email and inspect the OTP request's `redirect_to` in DevTools. If it is correct but the browser lands elsewhere, check the allowlist, template and any downstream redirects. Keep emailed tokens private.
+
+Verify CORS using the public project URL in VITE_SUPABASE_URL. Expect HTTP 204 and an Access-Control-Allow-Origin equal to the Vercel origin. Then refresh a ticker and inspect the POST separately for provider errors.
+
+```sh
+curl -i -X OPTIONS "$VITE_SUPABASE_URL/functions/v1/market-data" \
+  -H 'Origin: https://portfolio-metrics-analyzer.vercel.app' \
+  -H 'Access-Control-Request-Method: POST' \
+  -H 'Access-Control-Request-Headers: authorization,apikey,content-type,x-client-info'
+```
 
 ### Example legacy import
 

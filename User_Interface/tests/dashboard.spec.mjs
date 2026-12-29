@@ -136,3 +136,14 @@ test("TSLA uses local quote after a legacy empty 502", async ({ page }) => {
   await expect(page.locator(".summary")).toContainText("$402.00");
   await expect(page.getByText(/Local quote fallback active/)).toBeVisible();
 });
+
+test("sign-in returns to the dashboard base even from a deep link", async ({ page }) => {
+  await page.route("**/auth/v1/otp**", (route) => route.fulfill({ json: {} }));
+  await page.evaluate(() => history.pushState(null, "", "/holdings?view=all#details"));
+  await page.getByLabel("Account email").fill("guest@example.org");
+  const sent = page.waitForRequest("**/auth/v1/otp**");
+  await page.getByRole("button", { name: "Email sign-in link" }).click();
+  const url = new URL((await sent).url());
+  expect(url.searchParams.get("redirect_to")).toBe(new URL("/", page.url()).href);
+  await expect(page.getByText(/Check your inbox/)).toBeVisible();
+});

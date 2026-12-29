@@ -74,7 +74,7 @@ async function fetchQuote(ticker: string, refresh: boolean): Promise<Quote> {
     const response = error.context instanceof Response ? error.context : null;
     if (!response)
       throw Error(
-        "Market service unreachable. Check the network and allowed dashboard origin.",
+        `Market service unreachable. Check the network and confirm DASHBOARD_ORIGIN includes ${location.origin}.`,
       );
     const failure = await response.json().catch(() => null);
     const reason = describeFailure(response.status, failure);
