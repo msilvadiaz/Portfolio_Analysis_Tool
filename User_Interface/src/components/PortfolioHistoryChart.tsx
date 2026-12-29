@@ -1,76 +1,21 @@
-import { useEffect, useMemo, useState } from "react";
-import { getGuestPortfolioHistory, getPortfolioHistory } from "../api";
-import type { GuestStock, PortfolioHistoryPoint } from "../types";
-import type { SupportedCurrency } from "../utils/currency";
-import { formatConvertedCurrency } from "../utils/currency";
-
-type Props =
-  | {
-      currentUser: string;
-      guestStocks?: never;
-      refreshVersion: number;
-      currency: SupportedCurrency;
-      onLoadingChange?: (loading: boolean) => void;
-    }
-  | {
-      currentUser?: never;
-      guestStocks: GuestStock[];
-      refreshVersion: number;
-      currency: SupportedCurrency;
-      onLoadingChange?: (loading: boolean) => void;
-    };
-
-export default function PortfolioHistoryChart(props: Props) {
-  const [points, setPoints] = useState<PortfolioHistoryPoint[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    props.onLoadingChange?.(loading);
-
-    return () => {
-      props.onLoadingChange?.(false);
-    };
-  }, [loading, props.onLoadingChange]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      setLoading(true);
-      setError(null);
-      try {
-        let data: PortfolioHistoryPoint[];
-        if (typeof props.currentUser === "string") {
-          data = await getPortfolioHistory(props.currentUser, "1y");
-        } else {
-          data = await getGuestPortfolioHistory(props.guestStocks ?? [], "1y");
-        }
-        if (!cancelled) setPoints(data);
-      } catch (err) {
-        if (!cancelled) {
-          const message =
-            err instanceof Error ? err.message : "Failed to load chart data";
-          setError(message);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    void load();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [props.currentUser, props.guestStocks, props.refreshVersion]);
-
+import { useMemo } from "react";
+import type { PortfolioHistoryPoint } from "../types";
+import {
+  formatConvertedCurrency,
+  type SupportedCurrency,
+} from "../utils/currency";
+export default function PortfolioHistoryChart(props: {
+  points: PortfolioHistoryPoint[];
+  rate: number;
+  currency: SupportedCurrency;
+}) {
+  const { points } = props;
   const chart = useMemo(() => {
     if (!points.length) return null;
 
     const width = 960;
     const height = 320;
-    const margin = { top: 12, right: 16, bottom: 28, left: 72 };
+    const margin = { top: 12, right: 16, bottom: 28, left: 110 };
     const innerWidth = width - margin.left - margin.right;
     const innerHeight = height - margin.top - margin.bottom;
 
@@ -94,7 +39,7 @@ export default function PortfolioHistoryChart(props: Props) {
     const ticks = 5;
     const yTicks = Array.from({ length: ticks }, (_, i) => {
       const ratio = i / (ticks - 1);
-      const value = max - ratio * ySpan;
+      const value = min + (1 - ratio) * ySpan;
       return { y: margin.top + ratio * innerHeight, value };
     });
 
@@ -115,10 +60,7 @@ export default function PortfolioHistoryChart(props: Props) {
   }, [points]);
 
   const subtitle =
-    typeof props.currentUser === "string"
-      ? "Portfolio value over last 1Y (using current holdings)."
-      : "Portfolio value over last 1Y (using current guest holdings).";
-
+    "Past year at current quantities · adjusted closes, overlapping history only";
   const latest = points.length > 0 ? points[points.length - 1] : null;
 
   return (
@@ -126,16 +68,17 @@ export default function PortfolioHistoryChart(props: Props) {
       <h2 className="h4 mb-2">Historical Data</h2>
       <div className="text-secondary mb-3">{subtitle}</div>
 
-      {loading ? <p className="text-secondary mb-0">Loading portfolio history…</p> : null}
-      {error ? <p className="text-danger mb-0">{error}</p> : null}
-      {!loading && !error && !points.length ? (
-        <p className="text-secondary mb-0">No holdings found to plot over the last year.</p>
+      {!points.length ? (
+        <p className="text-secondary mb-0">
+          No overlapping adjusted prices available.
+        </p>
       ) : null}
 
-      {!loading && !error && chart && latest ? (
+      {chart && latest ? (
         <>
           <div className="mb-2 text-secondary small">
-            Latest: {latest.date} • {formatConvertedCurrency(latest.value, props.currency)}
+            Latest: {latest.date} •{" "}
+            {formatConvertedCurrency(latest.value, props.currency, props.rate)}
           </div>
           <svg
             viewBox={`0 0 ${chart.width} ${chart.height}`}
@@ -168,11 +111,20 @@ export default function PortfolioHistoryChart(props: Props) {
                   fontSize="11"
                   fill="#a6a6a6"
                 >
-                  {formatConvertedCurrency(tick.value, props.currency)}
+                  {formatConvertedCurrency(
+                    tick.value,
+                    props.currency,
+                    props.rate,
+                  )}
                 </text>
               </g>
             ))}
-            <path d={chart.pathData} fill="none" stroke="#4da3ff" strokeWidth="2.5" />
+            <path
+              d={chart.pathData}
+              fill="none"
+              stroke="#4da3ff"
+              strokeWidth="2.5"
+            />
 
             <text
               x={chart.margin.left}
@@ -203,13 +155,16 @@ export default function PortfolioHistoryChart(props: Props) {
             </text>
           </svg>
           <div className="small text-secondary mt-2 mb-0">
-            Hover-free sparkline view of daily portfolio value points for the last year.
+            This chart assumes constant holdings. It does not track deposits or
+            actual trading returns.
           </div>
         </>
       ) : null}
 
-      {!loading && !error && !chart && points.length > 0 ? (
-        <p className="text-secondary mb-0">No holdings found to plot over the last year.</p>
+      {!chart && points.length > 0 ? (
+        <p className="text-secondary mb-0">
+          No overlapping adjusted prices available.
+        </p>
       ) : null}
     </div>
   );

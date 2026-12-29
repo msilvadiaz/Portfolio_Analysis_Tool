@@ -3,12 +3,8 @@ import { useMemo, useState } from "react";
 import BrokerSelect from "./BrokerSelect";
 
 type Props = {
-  onAdd: (
-    ticker: string,
-    shares: number,
-    broker: string,
-  ) => Promise<void> | void;
-  onRefresh: () => Promise<void> | void;
+  onAdd: (ticker: string, shares: number, broker: string) => Promise<boolean>;
+  onRefresh: () => void;
   onToggleCurrency?: () => void;
   toggleCurrencyLabel?: string;
   onSignOut?: () => void;
@@ -32,7 +28,7 @@ export default function AddStockForm({
 
   async function handleAdd() {
     if (!canSubmit) return;
-    await onAdd(ticker.trim(), sharesNum, broker.trim());
+    if (!(await onAdd(ticker.trim(), sharesNum, broker.trim()))) return;
     setTicker("");
     setShares("");
     setBroker("");
@@ -43,7 +39,8 @@ export default function AddStockForm({
       <input
         className="form-control addStockInput"
         style={{ maxWidth: 200 }}
-        placeholder="ticker"
+        aria-label="Ticker"
+        placeholder="Ticker"
         value={ticker}
         onChange={(e) => setTicker(e.target.value)}
         disabled={disabled}
@@ -54,7 +51,8 @@ export default function AddStockForm({
         type="number"
         step="any"
         min={0}
-        placeholder="shares"
+        aria-label="Shares"
+        placeholder="Shares"
         value={shares}
         onChange={(e) => setShares(e.target.value)}
         disabled={disabled}

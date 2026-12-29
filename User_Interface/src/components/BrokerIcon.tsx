@@ -14,7 +14,7 @@ export default function BrokerIcon({ src, className }: Props) {
   return (
     <img
       className={className}
-      src={resolvedSrc}
+      src={import.meta.env.BASE_URL + resolvedSrc.slice(1)}
       alt=""
       onError={() => setFailed(true)}
     />

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600&display=swap");
 
 html,
 body {
@@ -36,8 +36,15 @@ body {
 .pageSection {
   padding: 12px 0;
 }
-h1 { margin: 0 0 12px; }
-.row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+h1 {
+  margin: 0 0 12px;
+}
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
 button {
   padding: 8px;
   font-size: 14px;
@@ -92,7 +99,9 @@ button {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-  transition: transform 160ms ease, background-color 160ms ease;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
 }
 
 .loadPortfolioButton:hover:not(:disabled) {
@@ -104,24 +113,60 @@ input {
   padding: 8px;
   font-size: 14px;
 }
-table { border-collapse: collapse; width: 100%; margin-top: 12px;}
-th, td { border: 1px solid #7f7777; padding: 8px; text-align: left; }
-th { background: #000000; color: aliceblue;}
-.muted { color: #a8a8a8;}
-.sep { height: 1px; background: #696969; margin: 12px 0; }
-tfoot td { background: #000000; font-weight: bold; color: aliceblue;}
-::placeholder{color: white}
-input[type="text"]{color:white;background-color: black;}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 12px;
+}
+th,
+td {
+  border: 1px solid #7f7777;
+  padding: 8px;
+  text-align: left;
+}
+th {
+  background: #000000;
+  color: aliceblue;
+}
+.muted {
+  color: #a8a8a8;
+}
+.sep {
+  height: 1px;
+  background: #696969;
+  margin: 12px 0;
+}
+tfoot td {
+  background: #000000;
+  font-weight: bold;
+  color: aliceblue;
+}
+::placeholder {
+  color: white;
+}
+input[type="text"] {
+  color: white;
+  background-color: black;
+}
 
-.btnRed { color: white; background-color: rgb(156, 7, 37); border: none; cursor: pointer; }
-.btnRed:hover { opacity: 0.9; }
-.page { margin: 0; }
+.btnRed {
+  color: white;
+  background-color: rgb(156, 7, 37);
+  border: none;
+  cursor: pointer;
+}
+.btnRed:hover {
+  opacity: 0.9;
+}
+.page {
+  margin: 0;
+}
 
 /* FORCE visible placeholders on dark inputs (Bootstrap override) */
 input.form-control::placeholder,
 textarea.form-control::placeholder {
-  color: #d0d0d0 !important;   /* visible light gray */
-  opacity: 1 !important;       /* override Bootstrap + Firefox */
+  color: #d0d0d0 !important; /* visible light gray */
+  opacity: 1 !important; /* override Bootstrap + Firefox */
 }
 
 /* Also cover focus state (Bootstrap changes it) */
@@ -311,7 +356,6 @@ input.form-control:focus::placeholder {
   }
 }
 
-
 .namePromptModalCard {
   padding: 22px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
@@ -326,4 +370,88 @@ input.form-control:focus::placeholder {
 .namePromptInput {
   font-family: "Space Grotesk", sans-serif;
   font-size: 1rem;
+}
+body {
+  background: #090e18;
+  color: #eff4fc;
+  font-variant-numeric: tabular-nums;
+}
+.dashboardNav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 1.2rem;
+  margin-bottom: 2rem;
+  border-bottom: 1px solid #344257;
+}
+.dashboardNav strong {
+  margin-right: auto;
+  color: #69e3bd;
+  font-size: 1.2rem;
+}
+.dashboardNav a {
+  color: #dae6fc;
+}
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0;
+}
+.summary div {
+  background: #121d2e;
+  border: 1px solid #293951;
+  padding: 1.2rem;
+  border-radius: 14px;
+  color: #bacade;
+  overflow-wrap: anywhere;
+}
+.summary strong {
+  display: block;
+  color: white;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  margin-top: 0.35rem;
+}
+.text-secondary {
+  color: #a9bad0 !important;
+}
+.table-responsive {
+  border-radius: 12px;
+}
+#models {
+  padding-bottom: 3rem;
+}
+:focus-visible {
+  outline: 3px solid #79f5ce;
+  outline-offset: 3px;
+}
+.summary strong,
+section p {
+  overflow-wrap: anywhere;
+}
+.table-responsive td:nth-child(n + 3),
+.table-responsive th:nth-child(n + 3) {
+  text-align: right;
+}
+@media (max-width: 576px) {
+  .dashboardNav {
+    gap: 0.7rem;
+  }
+  .summary {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+  }
+  .summary div:first-child {
+    grid-column: 1/-1;
+  }
+  .summary div {
+    padding: 0.85rem;
+  }
+  .addStockToolbar .addStockInput,
+  .addStockToolbar .brokerSelect {
+    max-width: 100% !important;
+  }
+  #models .componentSurface {
+    padding: 0.75rem !important;
+  }
 }

@@ -1,104 +1,57 @@
-# Portfolio Analysis Tool - System Overview
+# StockBoard
 
-## 1. Purpose
+React and Vite serve a static dashboard. Supabase Auth verifies email links and PostgreSQL row-level security isolates holdings by owner. The browser sends only symbols to a public Supabase Edge Function. It computes valuations, history, the simulated risk/return cloud and allocation recommendations locally. No Render process or Python runtime is required.
 
-This project is a full-stack web application for managing stock portfolios and performing quantitative portfolio analysis. It allows users to track holdings, evaluate performance over time, and generate optimization insights based on historical market data.
+## Development
 
----
+Use Node 24 and npm in `User_Interface`. Run `npm ci`, copy `.env.example` to `.env.local`, then set the project URL and **publishable** key. Never put a service-role key, database URL or private provider credential in Vite variables. Start with `npm run dev`. The default base path is `/`. Set `VITE_BASE_PATH` for a subdirectory.
 
-## 2. System Architecture
+For offline checks with synthetic quotes and mocked Auth sessions, no project credentials are needed.
 
-The system follows a client–server architecture composed of:
+```sh
+cd User_Interface
+npm ci
+npm run lint
+npm test
+npm run build
+npx playwright install chromium
+npm run test:browser
+```
 
-### Frontend
+Alternatively set CHROMIUM_PATH to an installed Chromium executable. Use Deno 2 from the repo root for `deno check supabase/functions/market-data/index.ts`. The tests compare return, volatility and Sharpe against the former Python implementation on fixed data. The browser suite exercises workers, guest persistence, account import, missing prices, currency switching and mobile layout. Mocked sessions do not exercise email delivery or hosted authorization.
 
-- Built with **React, TypeScript, and Vite**
-- Provides interactive dashboards for portfolio management and analytics
-- Supports both guest usage (temporary data) and registered user profiles
+## Staging and cutover
 
-### Backend
+1. Back up the database. Start with a separate Supabase staging project. Review `supabase/migrations` and apply the holdings migration. It leaves any legacy users and stocks untouched. Run `supabase/tests.sql` as an administrator in an isolated test database with Supabase Auth. Its test records roll back. Verify both allowed and denied operations with two real accounts before launch.
+2. Enable email sign-in, configure SMTP and restrict Supabase Site URL and redirect URLs to the intended frontend paths. Set the function secret DASHBOARD_ORIGIN to the exact browser origin including scheme and port, without a path or trailing slash. Use separate projects for local and production origins. Deploy `supabase functions deploy market-data` against the intended project using the supplied config.
+3. Configure the static host with root `User_Interface`, build command `npm run build`, output `dist` and the two public Supabase variables. Register the same URL in Auth. Rebuild after changing frontend configuration. No VITE_API_BASE_URL is used.
+4. Verify the live provider from the deployed function. Check AAPL, a supported CAD listing, CAD=X, a missing ticker, an exchange holiday, and a split against independent price data. Confirm adjusted history, prior close, timestamps, FX direction, guest reload, account sign-out, concurrent adds, deletion and isolation. Test quota and failure handling before opening access.
+5. Freeze legacy writes for the final copy. The old username is not proof of ownership. Verify each legacy owner independently and map their numeric ID to an authenticated UUID. Run the reviewed import below once per mapping, reconcile counts and shares, and keep unresolved accounts private. Disable the old API and revoke public access to legacy tables after validating dependencies. Rotate any database credential previously committed to Git and review access logs. Removing files from this branch leaves earlier commits intact.
+6. Keep backups and a staging export of the prior deployment. For rollback, pause writes, export new holdings and reconcile changes before restoring an earlier release. Do not expose username-only access to private data.
 
-- Built with **Flask and SQLAlchemy**
-- Exposes REST APIs for data management and analytics
-- Handles portfolio storage, calculations, and model execution
+### Example legacy import
 
-### Database
+Run only as a trusted database operator after verifying both IDs. Bind parameters through a SQL client. A conflicting position aborts the import for manual reconciliation. Do not silently overwrite or sum previously migrated shares.
 
-- Uses **PostgreSQL** for persistent storage of user profiles and holdings
-- Connection configured via the `DATABASE_URL` environment variable
+```sql
+begin;
+insert into public.holdings (owner_id, ticker, broker, shares)
+select :verified_uuid, upper(trim(ticker)), trim(broker), shares::numeric
+from public.stocks where user_id = :verified_legacy_id;
+-- Compare rows and share totals with the original before committing.
+commit;
+```
 
-### External Data Source
+## Data and security boundaries
 
-- Market prices and historical data retrieved from **Yahoo Finance (yfinance)**
+- Guests keep holdings in localStorage on the current device. Signing in never automatically uploads guest data. Explicit import adds shares by symbol and broker in a single transaction, then clears local positions. If a request times out, verify account contents before retrying. Clear guest data and browser caches on shared devices.
+- IndexedDB stores per-symbol quotes and one year of adjusted prices. Cache freshness is two minutes in the browser and separately in each edge instance. Refresh bypasses browser cache. The oldest market timestamp is shown. Missing quotes suppress portfolio totals and simulations. USD and CAD listings are supported. CAD display uses the latest conversion rate across the chart. Underlying CAD histories use historical FX. Daily change is the USD change translated at the displayed rate.
+- The anonymous function validates symbols and limits upstream calls per instance. CORS is not authentication. Set project-wide request budgets, monitoring and abuse protection before public traffic. The unofficial Yahoo chart endpoint may be unavailable, delayed or restricted. Confirm licensing for the intended audience or replace the adapter with a permitted feed before distributing data.
+- Historical values assume today's quantities. Series are forward-filled after their first price and restricted to overlapping history. Models use annualized mean log returns, sample covariance, 252 sessions and a 2% risk-free rate. Estimates are illustrative, exclude costs and taxes and may be unreliable with short history.
+- The worker evaluates 20,000 seeded long-only samples, displaying a subset for chart performance. Tight caps use interpolation toward equal weight after bounded rejection sampling. A cap of 1/N admits only equal weights. The minimum-volatility, maximum-Sharpe, target-return and risk-preset selections are simulated estimates, not guaranteed optima. The conservative preset minimizes volatility among the top 30% by Sharpe. Balanced and aggressive target 18–25% and 25–35% volatility. Results need not match individual random draws in the Python version.
 
----
+### Diagnosing a failed quote
 
-## 3. Functional Capabilities
+On HTTP localhost, the Vite development server retries a Supabase 502 or 504 through a local, loopback-only handler. It sends only the ticker to Yahoo via the same chart adapter. It skips explicit upstream 401, 403 and 429 responses. The dashboard labels locally recovered data. Both paths depend on Yahoo. The local retry is absent from static production builds.
 
-### Portfolio Management
-
-- Create and manage user profiles
-- Add and remove stock holdings
-- Retrieve real-time price quotes
-- Compute current portfolio value
-
-### Historical Analysis
-
-- Generate time-series portfolio value over a selected period
-- Aggregate holdings by ticker for analysis
-- Support both saved users and guest portfolios
-
-### Quantitative Models
-
-- Efficient frontier simulation using Monte Carlo methods
-- Portfolio optimization based on selected objectives (e.g., maximum Sharpe ratio)
-- Rebalancing recommendations indicating buy, sell, or hold actions
-
----
-
-## 4. API Interface
-
-The backend exposes REST endpoints for:
-
-- User and portfolio management
-- Stock operations
-- Historical performance retrieval
-- Quantitative model execution
-
-All endpoints are accessible under the `/api` path.
-
----
-
-## 5. Data Handling and Caching
-
-- Portfolio data for registered users is stored in the database
-- Guest data exists only in memory during the session
-- Historical portfolio results are cached temporarily to improve performance
-- Cache is invalidated when portfolio data changes
-
----
-
-## 6. Configuration Requirements
-
-### Backend Environment Variable
-
-- `DATABASE_URL` - PostgreSQL connection string
-
-### Frontend Environment Variables
-
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
-
----
-
-## 7. Deployment Notes
-
-- Frontend and backend can be deployed independently
-- Cross-Origin Resource Sharing (CORS) is enabled for API endpoints
-- The system is designed to support future expansion of analytics models and asset classes
-
----
-
-## 8. Summary
-
-This application provides an integrated platform for portfolio tracking and quantitative analysis, combining persistent storage, real-time market data, and advanced financial modeling within a modern web architecture.
+Redeploy with `npx supabase functions deploy market-data` from the linked repository root to enable structured errors. In the function logs, NETWORK and PROVIDER_TIMEOUT indicate transport failures. PROVIDER_HTTP includes the upstream HTTP status. INVALID_JSON, MISSING_CHART and INVALID_CHART indicate unusable responses. A legacy empty 502 cannot identify which occurred. Avoid logging credentials or response bodies.

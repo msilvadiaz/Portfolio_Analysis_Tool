@@ -7,20 +7,7 @@ export type StockRow = {
   total_value: number | null;
 };
 
-export type UserPortfolioResponse = {
-  user: string;
-  stocks: StockRow[];
-  portfolio_total: number | null;
-};
-
-export type ApiError = {
-  error?: string;
-  message?: string;
-  tickers?: string[];
-  ticker?: string;
-};
-
-export type GuestStock = {
+export type Holding = {
   ticker: string;
   broker: string;
   shares: number;
@@ -59,8 +46,8 @@ export type EfficientFrontierResponse = {
   };
 };
 
-
-export type OptimizationObjective = "max_sharpe" | "min_vol" | "target_return" | "risk_preset";
+export type OptimizationObjective =
+  "max_sharpe" | "min_vol" | "target_return" | "risk_preset";
 export type RiskPreset = "conservative" | "balanced" | "aggressive";
 
 export type PortfolioMetricSet = {

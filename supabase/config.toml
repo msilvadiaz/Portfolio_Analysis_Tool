@@ -1,0 +1,4 @@
+project_id = "portfolio-analysis"
+[functions.market-data]
+# Public guest access. No account data or privileged DB operations.
+verify_jwt = false

@@ -1,68 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
-import { getEfficientFrontier, getGuestEfficientFrontier } from "../api";
-import type { EfficientFrontierResponse, GuestStock } from "../types";
-
-type Props =
-  | {
-      currentUser: string;
-      guestStocks?: never;
-      refreshVersion: number;
-      onLoadingChange?: (loading: boolean) => void;
-    }
-  | {
-      currentUser?: never;
-      guestStocks: GuestStock[];
-      refreshVersion: number;
-      onLoadingChange?: (loading: boolean) => void;
-    };
-
+import { useMemo } from "react";
+import type { Inputs } from "../finance";
+import { useAnalysis } from "../useAnalysis";
 function pct(value: number): string {
   return `${(value * 100).toFixed(2)}%`;
 }
 
-export default function EfficientFrontierChart(props: Props) {
-  const [data, setData] = useState<EfficientFrontierResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    props.onLoadingChange?.(loading);
-
-    return () => {
-      props.onLoadingChange?.(false);
-    };
-  }, [loading, props.onLoadingChange]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      setLoading(true);
-      setError(null);
-      try {
-        const payload = props.currentUser
-          ? await getEfficientFrontier(props.currentUser)
-          : await getGuestEfficientFrontier(props.guestStocks ?? []);
-        if (!cancelled) setData(payload);
-      } catch (err) {
-        if (!cancelled) {
-          const message =
-            err instanceof Error
-              ? err.message
-              : "Failed to load efficient frontier data";
-          setError(message);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [props.currentUser, props.guestStocks, props.refreshVersion]);
-
+export default function EfficientFrontierChart({ inputs }: { inputs: Inputs }) {
+  const { data, error, loading } = useAnalysis(inputs);
   const chart = useMemo(() => {
     if (!data || !data.frontier.length) return null;
 
@@ -103,12 +47,14 @@ export default function EfficientFrontierChart(props: Props) {
     const xTicks = 5;
     const yTicks = 5;
 
-    const frontierDots = data.frontier.map((point, idx) => ({
-      key: `f-${idx}`,
-      cx: toX(point.volatility),
-      cy: toY(point.expectedReturn),
-      point,
-    }));
+    const frontierDots = data.frontier
+      .filter((_, i) => i % 10 === 0)
+      .map((point, idx) => ({
+        key: `f-${idx}`,
+        cx: toX(point.volatility),
+        cy: toY(point.expectedReturn),
+        point,
+      }));
 
     const portfolioDot = {
       cx: toX(data.portfolio.volatility),

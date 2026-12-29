@@ -8,6 +8,7 @@ type Props = {
   rows: StockRow[];
   portfolioTotal: number | null;
   currency: SupportedCurrency;
+  rate: number;
   onDelete: (ticker: string, broker: string) => Promise<void> | void;
   disabled?: boolean;
 };
@@ -40,6 +41,7 @@ export default function PortfolioTable({
   rows,
   portfolioTotal,
   currency,
+  rate,
   onDelete,
   disabled,
 }: Props) {
@@ -85,7 +87,7 @@ export default function PortfolioTable({
                   <td style={{ color }}>
                     {typeof s.price === "number" ? (
                       <>
-                        {formatConvertedCurrency(s.price, currency)}
+                        {formatConvertedCurrency(s.price, currency, rate)}
                         {triangle ? (
                           <span style={{ marginLeft: 6, color }}>
                             {triangle}
@@ -99,7 +101,7 @@ export default function PortfolioTable({
                   <td style={{ color }}>
                     {typeof s.total_value === "number" ? (
                       <>
-                        {formatConvertedCurrency(s.total_value, currency)}
+                        {formatConvertedCurrency(s.total_value, currency, rate)}
                         {triangle ? (
                           <span style={{ marginLeft: 6, color }}>
                             {triangle}
@@ -118,7 +120,13 @@ export default function PortfolioTable({
                         borderColor: "#bfbfbf",
                         color: "#111",
                       }}
-                      onClick={() => onDelete(s.ticker, s.broker)}
+                      aria-label={`Delete ${s.ticker} at ${s.broker}`}
+                      onClick={() => {
+                        if (
+                          window.confirm(`Remove ${s.ticker} at ${s.broker}?`)
+                        )
+                          void onDelete(s.ticker, s.broker);
+                      }}
                       disabled={disabled}
                     >
                       Delete
@@ -132,10 +140,12 @@ export default function PortfolioTable({
         <tfoot>
           <tr>
             <td colSpan={4} className="text-end fw-bold">
-              Total invested amount:
+              Market value:
             </td>
             <td className="fw-bold">
-              {portfolioTotal != null ? formatConvertedCurrency(portfolioTotal, currency) : "_"}
+              {portfolioTotal != null
+                ? formatConvertedCurrency(portfolioTotal, currency, rate)
+                : "_"}
             </td>
             <td />
           </tr>
